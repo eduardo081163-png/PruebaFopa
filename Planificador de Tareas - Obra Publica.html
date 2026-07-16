@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Planificador de Obra Pública</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F6F4EE;
+    --paper-line:rgba(37,87,167,0.08);
+    --ink:#1C2B3A;
+    --ink-soft:#3A4B5C;
+    --blueprint:#2557A7;
+    --blueprint-dim:#DCE6F2;
+    --blueprint-dark:#163A73;
+    --steel:#64758A;
+    --steel-line:#CCD5E0;
+    --safety:#D9532B;
+    --safety-dim:#FBE4DA;
+    --measured:#3F7D63;
+    --measured-dim:#DFEEE7;
+    --white:#FFFFFF;
+    --radius-sm:3px;
+    --font-display:'Space Grotesk','Arial Narrow',sans-serif;
+    --font-body:'IBM Plex Sans',Arial,sans-serif;
+    --font-mono:'IBM Plex Mono','Courier New',monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background-color:var(--paper);
+    background-image:
+      repeating-linear-gradient(0deg, var(--paper-line) 0px, var(--paper-line) 1px, transparent 1px, transparent 32px),
+      repeating-linear-gradient(90deg, var(--paper-line) 0px, var(--paper-line) 1px, transparent 1px, transparent 32px);
+    color:var(--ink);
+    font-family:var(--font-body);
+    font-size:14px;
+    line-height:1.5;
+    min-height:100vh;
+  }
+  #app{max-width:1180px;margin:0 auto;padding:18px 20px 70px;}
+  h2{font-family:var(--font-display);font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);margin:0 0 10px;}
+  a{color:var(--blueprint);}
+  button{font-family:var(--font-body);}
+  *:focus-visible{outline:2px solid var(--blueprint);outline-offset:2px;}
+
+  /* ---------- utility bar ---------- */
+  .loading-banner{position:sticky;top:0;z-index:50;background:var(--ink);color:var(--white);font-family:var(--font-mono);font-size:12px;text-align:center;padding:6px;}
+  .utility-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 2px 14px;flex-wrap:wrap;}
+  .utility-note{margin:0;font-size:11px;color:var(--steel);max-width:640px;}
+  .btn-sm{padding:5px 10px;font-size:11px;}
+
+  /* ---------- cajetin (title block) ---------- */
+  .cajetin{
+    display:grid;
+    grid-template-columns:2fr 1.1fr 1.1fr 1.4fr;
+    border:1.5px solid var(--ink);
+    background:var(--white);
+    margin-bottom:16px;
+  }
+  .cajetin-cell{border-right:1px solid var(--steel-line);padding:9px 14px;min-width:0;}
+  .cajetin-cell:last-child{border-right:none;}
+  .cajetin-label{font-family:var(--font-display);font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--steel);margin-bottom:4px;}
+  .cajetin-value{font-family:var(--font-display);font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .cajetin-value.editable{cursor:text;border-radius:2px;}
+  .cajetin-value.editable:hover{background:var(--blueprint-dim);}
+  .cajetin-value.editable:focus{outline:1.5px dashed var(--blueprint);outline-offset:2px;background:var(--blueprint-dim);white-space:normal;}
+  .cajetin-cell-progress{display:flex;flex-direction:column;justify-content:center;}
+  .progress-track{height:8px;background:var(--blueprint-dim);border-radius:2px;overflow:hidden;margin:2px 0 5px;}
+  .progress-fill{height:100%;background:var(--blueprint);transition:width .4s ease;}
+  .progress-label{font-size:11px;color:var(--ink-soft);}
+
+  /* ---------- tabs ---------- */
+  .tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--steel-line);margin-bottom:18px;}
+  .tab-btn{
+    background:none;border:none;border-bottom:2px solid transparent;
+    font-family:var(--font-display);font-size:12px;letter-spacing:.05em;text-transform:uppercase;
+    color:var(--steel);padding:9px 14px;cursor:pointer;
+  }
+  .tab-btn:hover{color:var(--ink);}
+  .tab-btn.active{color:var(--blueprint);border-bottom-color:var(--blueprint);}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  /* ---------- buttons / forms ---------- */
+  .btn{font-weight:600;font-size:13px;padding:8px 14px;border-radius:var(--radius-sm);border:1px solid var(--ink);background:var(--white);color:var(--ink);cursor:pointer;}
+  .btn:hover{background:var(--paper);}
+  .btn-primary{background:var(--blueprint);border-color:var(--blueprint);color:#fff;}
+  .btn-primary:hover{background:var(--blueprint-dark);}
+  .btn-ghost{border-color:var(--steel-line);color:var(--ink-soft);}
+  .btn-ghost:hover{background:var(--blueprint-dim);}
+  .btn-danger{border-color:var(--safety);color:var(--safety);background:var(--white);}
+  .btn-danger:hover{background:var(--safety-dim);}
+  .btn-xs{padding:4px 9px;font-size:11px;}
+  .file-btn{position:relative;display:inline-flex;align-items:center;}
+  .hidden-file-input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+  .section-toolbar{margin-bottom:12px;}
+
+  .field{display:block;margin-bottom:12px;font-size:12px;color:var(--ink-soft);}
+  .field span{display:block;margin-bottom:4px;font-weight:600;}
+  .field input[type=text],.field input[type=date],.field input,.field textarea,.field select,select,input[type=text],input[type=date]{
+    width:100%;font-family:var(--font-body);font-size:13px;padding:7px 9px;border:1px solid var(--steel-line);border-radius:var(--radius-sm);background:var(--white);color:var(--ink);
+  }
+  .field textarea{resize:vertical;font-family:var(--font-body);}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .modal-title{font-family:var(--font-display);font-size:16px;font-weight:600;margin-bottom:14px;}
+  .modal-msg{font-size:13px;color:var(--ink-soft);}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
+
+  .swatches{display:flex;gap:8px;}
+  .swatch{width:26px;height:26px;border-radius:3px;border:2px solid transparent;cursor:pointer;padding:0;}
+  .swatch.selected{border-color:var(--ink);}
+
+  /* ---------- modal / toast ---------- */
+  .modal-overlay{position:fixed;inset:0;background:rgba(28,43,58,.45);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px;}
+  .modal-overlay.hidden{display:none;}
+  .modal-content{background:var(--white);border:1px solid var(--ink);border-radius:var(--radius-sm);padding:22px;width:100%;max-width:480px;max-height:86vh;overflow-y:auto;}
+  .toast{position:fixed;bottom:18px;right:18px;background:var(--ink);color:var(--white);font-size:12px;padding:10px 16px;border-radius:var(--radius-sm);z-index:200;opacity:0;transform:translateY(6px);transition:opacity .25s ease,transform .25s ease;max-width:320px;}
+  .toast.show{opacity:1;transform:translateY(0);}
+
+  /* ---------- panel / KPIs ---------- */
+  .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+  .kpi-card{background:var(--white);border:1px solid var(--steel-line);padding:12px 14px;}
+  .kpi-label{font-family:var(--font-display);font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--steel);margin-bottom:6px;}
+  .kpi-value{font-family:var(--font-display);font-size:26px;font-weight:600;}
+  .kpi-value.kpi-alert{color:var(--safety);}
+  .panel-columns{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .panel-block{background:var(--white);border:1px solid var(--steel-line);padding:14px 16px;}
+
+  .load-row{display:grid;grid-template-columns:110px 1fr 26px;align-items:center;gap:8px;margin-bottom:9px;font-size:12px;}
+  .load-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .load-track{height:8px;background:var(--paper);border:1px solid var(--steel-line);border-radius:2px;overflow:hidden;}
+  .load-fill{height:100%;}
+  .load-count{font-family:var(--font-mono);text-align:right;color:var(--ink-soft);}
+
+  .plazo-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--paper-line);font-size:12px;}
+  .plazo-row:last-child{border-bottom:none;}
+  .plazo-row.is-overdue .plazo-date{color:var(--safety);font-weight:600;}
+  .plazo-title{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .plazo-member{color:var(--steel);white-space:nowrap;}
+  .meta-mono{font-family:var(--font-mono);font-size:11px;color:var(--ink-soft);}
+
+  /* ---------- empty states ---------- */
+  .empty-state{border:1px dashed var(--steel-line);padding:26px 18px;text-align:center;color:var(--steel);}
+  .empty-state strong{display:block;color:var(--ink-soft);font-family:var(--font-display);font-size:13px;margin-bottom:4px;}
+  .empty-small{color:var(--steel);font-size:12px;padding:6px 0;}
+
+  /* ---------- tareas ---------- */
+  .filters-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
+  .filters-bar input[type=text]{flex:1;min-width:160px;}
+  .filters-bar select{width:auto;min-width:140px;}
+  .filters-bar .btn{margin-left:auto;}
+
+  .task-card{background:var(--white);border:1px solid var(--steel-line);border-left:3px solid var(--steel-line);margin-bottom:8px;}
+  .task-card.is-overdue{border-left-color:var(--safety);}
+  .task-row{display:flex;align-items:flex-start;gap:10px;padding:11px 12px;}
+  .task-row input[type=checkbox]{margin-top:3px;width:15px;height:15px;accent-color:var(--measured);flex-shrink:0;}
+  .task-main{flex:1;min-width:0;}
+  .task-title-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+  .chevron{background:none;border:none;color:var(--steel);cursor:pointer;font-size:12px;padding:0 2px;}
+  .task-title{font-weight:600;}
+  .task-desc{font-size:12px;color:var(--ink-soft);margin:4px 0 0;}
+  .task-meta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:6px;}
+  .task-actions{display:flex;gap:6px;flex-shrink:0;}
+  .icon-btn{background:none;border:1px solid var(--steel-line);border-radius:2px;width:26px;height:26px;cursor:pointer;color:var(--ink-soft);font-size:13px;line-height:1;}
+  .icon-btn:hover{background:var(--paper);}
+  .icon-btn.icon-danger{color:var(--safety);border-color:var(--safety);}
+  .icon-btn.icon-danger:hover{background:var(--safety-dim);}
+  .icon-btn.icon-xs{width:20px;height:20px;font-size:10px;}
+
+  .priority-dot{display:inline-block;width:8px;height:8px;flex-shrink:0;}
+  .dot-alta{background:var(--safety);}
+  .dot-media{background:var(--blueprint);}
+  .dot-baja{background:var(--steel);}
+
+  .tag{display:inline-flex;align-items:center;font-family:var(--font-mono);font-size:10px;padding:2px 6px;border-radius:2px;border:1px solid;text-transform:uppercase;letter-spacing:.02em;}
+  .tag-pendiente{color:var(--steel);border-color:var(--steel-line);background:#fff;}
+  .tag-en_curso{color:var(--blueprint);border-color:var(--blueprint);background:var(--blueprint-dim);}
+  .tag-completada{color:var(--measured);border-color:var(--measured);background:var(--measured-dim);}
+  .tag-bloqueada{color:var(--safety);border-color:var(--safety);background:var(--safety-dim);}
+
+  .chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:2px 8px 2px 6px;border-radius:2px;background:var(--paper);border:1px solid var(--steel-line);}
+  .chip::before{content:'';width:7px;height:7px;background:var(--chip,var(--steel));border-radius:1px;}
+  .chip-empty{color:var(--steel);font-style:italic;}
+  .chip-empty::before{display:none;}
+
+  .subtasks-block{border-top:1px solid var(--paper-line);padding:8px 12px 12px 44px;background:var(--paper);}
+  .subtask-row{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px;}
+  .subtask-row input[type=checkbox]{accent-color:var(--measured);}
+  .subtask-done{text-decoration:line-through;color:var(--steel);}
+  .subtask-add{display:flex;gap:8px;margin-top:6px;}
+  .subtask-add input{flex:1;font-size:12px;padding:6px 8px;}
+  .task-doc-zone{margin-top:10px;padding-top:8px;border-top:1px dashed var(--steel-line);}
+  .mini-doc-list{margin-top:6px;}
+  .mini-doc-row{display:flex;align-items:center;gap:8px;font-size:11px;padding:3px 0;}
+  .link-btn{background:none;border:none;color:var(--blueprint);cursor:pointer;font-size:11px;padding:0;text-decoration:underline;margin-left:auto;}
+  .doc-type{font-family:var(--font-mono);font-size:9px;background:var(--blueprint-dim);color:var(--blueprint-dark);padding:1px 5px;border-radius:2px;}
+
+  /* ---------- kanban ---------- */
+  .kanban-board{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;}
+  .kanban-col{flex:1;min-width:230px;background:var(--white);border:1px solid var(--steel-line);border-top:3px solid var(--col-color,var(--steel));}
+  .kanban-col-header{display:flex;justify-content:space-between;align-items:center;padding:9px 11px;font-family:var(--font-display);font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);border-bottom:1px solid var(--paper-line);}
+  .kanban-count{font-family:var(--font-mono);color:var(--steel);}
+  .kanban-cards{padding:9px;min-height:120px;}
+  .kanban-cards.drag-over{background:var(--blueprint-dim);}
+  .kanban-empty{color:var(--steel);font-size:11px;text-align:center;padding:14px 0;}
+  .kcard{background:var(--paper);border:1px solid var(--steel-line);padding:9px;margin-bottom:8px;cursor:grab;}
+  .kcard.dragging{opacity:.4;}
+  .kcard.is-overdue{border-color:var(--safety);}
+  .kcard-title{font-size:12px;font-weight:600;margin-bottom:6px;}
+  .kcard-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:7px;}
+  .kcard-move{font-size:11px;padding:4px 6px;}
+
+  /* ---------- cronograma ---------- */
+  .gantt-wrap{background:var(--white);border:1px solid var(--steel-line);padding:14px;overflow-x:auto;}
+  .gantt-inner{min-width:640px;}
+  .gantt-header{display:grid;grid-template-columns:170px 1fr;border-bottom:1px solid var(--steel-line);padding-bottom:8px;margin-bottom:4px;}
+  .gantt-ticks-wrap{position:relative;height:16px;}
+  .gantt-tick{position:absolute;top:0;transform:translateX(-50%);font-family:var(--font-mono);font-size:10px;color:var(--steel);white-space:nowrap;}
+  .gantt-today-flag{position:absolute;top:-1px;transform:translateX(-50%);font-family:var(--font-mono);font-size:9px;font-weight:600;color:var(--safety);white-space:nowrap;}
+  .gantt-row{display:grid;grid-template-columns:170px 1fr;align-items:center;min-height:32px;}
+  .gantt-row-label{font-size:11px;padding-right:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .gantt-track{position:relative;height:24px;border-bottom:1px solid var(--paper-line);}
+  .gantt-bar{position:absolute;top:2px;height:20px;border-radius:2px;color:#fff;font-size:10px;display:flex;align-items:center;padding:0 6px;overflow:hidden;white-space:nowrap;}
+  .gantt-today-line{position:absolute;top:-5px;bottom:-5px;width:1px;background:var(--safety);opacity:.65;}
+
+  /* ---------- equipo ---------- */
+  .member-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;}
+  .member-card{display:flex;align-items:center;gap:10px;background:var(--white);border:1px solid var(--steel-line);padding:12px;}
+  .member-avatar{width:38px;height:38px;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#fff;font-family:var(--font-display);font-weight:600;font-size:13px;flex-shrink:0;}
+  .member-info{flex:1;min-width:0;}
+  .member-name{font-weight:600;font-size:13px;}
+  .member-role{font-size:11px;color:var(--steel);}
+  .member-stats{margin-top:3px;}
+  .member-actions{display:flex;flex-direction:column;gap:5px;}
+
+  /* ---------- documentos ---------- */
+  .dropzone{border:2px dashed var(--steel-line);background:var(--white);text-align:center;padding:22px 16px;margin-bottom:16px;}
+  .dropzone p{margin:0 0 8px;font-size:12px;color:var(--steel);}
+  .dropzone.drag-over{border-color:var(--blueprint);background:var(--blueprint-dim);}
+  .dropzone-hint{font-size:10.5px !important;margin-top:10px !important;}
+  .doc-row{display:flex;align-items:center;gap:12px;background:var(--white);border:1px solid var(--steel-line);padding:10px 12px;margin-bottom:7px;}
+  .doc-info{flex:1;min-width:0;}
+  .doc-name{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .doc-meta{margin-top:2px;}
+  .doc-note{font-size:11px;color:var(--ink-soft);margin-top:3px;}
+  .doc-actions{display:flex;gap:6px;flex-shrink:0;}
+
+  @media (max-width:760px){
+    .cajetin{grid-template-columns:1fr 1fr;}
+    .kpi-grid{grid-template-columns:1fr 1fr;}
+    .panel-columns{grid-template-columns:1fr;}
+    .field-row{grid-template-columns:1fr;}
+    .filters-bar .btn{margin-left:0;width:100%;}
+  }
+</style>
+</head>
+<body>
+<div id="loading-banner" class="loading-banner">Cargando datos del proyecto…</div>
+<div id="app">
+
+  <div class="utility-bar">
+    <p class="utility-note">Datos compartidos con tu equipo: cualquier persona con este enlace puede ver y editar el proyecto.</p>
+    <button class="btn btn-ghost btn-sm" data-action="reset-data">Reiniciar datos</button>
+  </div>
+
+  <header class="cajetin">
+    <div class="cajetin-cell">
+      <div class="cajetin-label">Proyecto</div>
+      <div class="cajetin-value editable" id="meta-name" contenteditable="true">Cargando…</div>
+    </div>
+    <div class="cajetin-cell">
+      <div class="cajetin-label">Fase</div>
+      <div class="cajetin-value editable" id="meta-phase" contenteditable="true">—</div>
+    </div>
+    <div class="cajetin-cell">
+      <div class="cajetin-label">Código</div>
+      <div class="cajetin-value editable" id="meta-number" contenteditable="true">—</div>
+    </div>
+    <div class="cajetin-cell cajetin-cell-progress">
+      <div class="cajetin-label">Avance</div>
+      <div class="progress-track"><div class="progress-fill" id="cajetin-progress-fill" style="width:0%"></div></div>
+      <div class="progress-label meta-mono" id="cajetin-progress-label">0% · 0/0</div>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="panel">Panel</button>
+    <button class="tab-btn" data-tab="tareas">Tareas</button>
+    <button class="tab-btn" data-tab="kanban">Kanban</button>
+    <button class="tab-btn" data-tab="cronograma">Cronograma</button>
+    <button class="tab-btn" data-tab="equipo">Equipo</button>
+    <button class="tab-btn" data-tab="documentos">Documentos</button>
+  </nav>
+
+  <main>
+    <section id="view-panel" class="view active">
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">Tareas totales</div><div class="kpi-value" id="kpi-total">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">Completadas</div><div class="kpi-value" id="kpi-completed">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">En curso</div><div class="kpi-value" id="kpi-encurso">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">Atrasadas</div><div class="kpi-value kpi-alert" id="kpi-atrasadas">0</div></div>
+      </div>
+      <div class="panel-columns">
+        <div class="panel-block">
+          <h2>Carga de trabajo</h2>
+          <div id="panel-carga"></div>
+        </div>
+        <div class="panel-block">
+          <h2>Próximos plazos</h2>
+          <div id="panel-plazos"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-tareas" class="view">
+      <div class="filters-bar" id="tareas-filters"></div>
+      <div id="tareas-list"></div>
+    </section>
+
+    <section id="view-kanban" class="view">
+      <div class="kanban-board" id="kanban-board"></div>
+    </section>
+
+    <section id="view-cronograma" class="view">
+      <div class="gantt-wrap" id="gantt-wrap"></div>
+    </section>
+
+    <section id="view-equipo" class="view">
+      <div class="section-toolbar">
+        <button class="btn btn-primary" data-action="new-member">+ Añadir miembro</button>
+      </div>
+      <div class="member-grid" id="equipo-list"></div>
+    </section>
+
+    <section id="view-documentos" class="view">
+      <div class="dropzone" id="dropzone">
+        <p>Arrastra archivos aquí o</p>
+        <label class="btn btn-primary file-btn">Seleccionar archivos<input type="file" id="doc-input" class="hidden-file-input" multiple></label>
+        <button type="button" class="btn btn-ghost" id="add-ref-btn" style="margin-left:8px;">+ Añadir referencia sin archivo</button>
+        <p class="dropzone-hint">Tamaño máximo por archivo: 3 MB. Formatos habituales: PDF, Excel, Word, imágenes.</p>
+      </div>
+      <div id="docs-list"></div>
+    </section>
+  </main>
+</div>
+
+<div id="modal-overlay" class="modal-overlay hidden">
+  <div id="modal-content" class="modal-content"></div>
+</div>
+<div id="toast" class="toast" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ============ CONFIG ============ */
+  var MAX_FILE_BYTES = 3 * 1024 * 1024;
+  var MEMBER_COLORS = ['#2557A7','#3F7D63','#D9532B','#64758A','#7A5A8A','#B8862F'];
+  var KANBAN_COLUMNS = [
+    {key:'pendiente', label:'Pendiente', color:'var(--steel)'},
+    {key:'en_curso', label:'En curso', color:'var(--blueprint)'},
+    {key:'bloqueada', label:'Bloqueada', color:'var(--safety)'},
+    {key:'completada', label:'Completada', color:'var(--measured)'}
+  ];
+
+  /* ============ STATE ============ */
+  var state = { meta:null, team:[], tasks:[], docsIndex:[] };
+  var filterState = { q:'', assignee:'', status:'', priority:'' };
+  var expandedTasks = new Set();
+  var modalDismissable = true;
+
+  /* ============ UTILS ============ */
+  function uid(prefix){ return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+  function escapeHtml(str){
+    if(str === undefined || str === null) return '';
+    return String(str).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function defaultMeta(){ return {name:'Nuevo Proyecto de Obra Pública', phase:'Redacción / Licitación', number:'OP-' + new Date().getFullYear(), createdAt: Date.now()}; }
+  function fmtDate(iso){ if(!iso) return ''; var p = iso.split('-'); if(p.length<3) return iso; return p[2] + '/' + p[1] + '/' + p[0]; }
+  function fmtBytes(bytes){ if(!bytes) return '0 B'; if(bytes < 1024) return bytes + ' B'; if(bytes < 1024*1024) return Math.round(bytes/1024) + ' KB'; return (bytes/1024/1024).toFixed(1) + ' MB'; }
+  function statusLabel(s){ return {pendiente:'Pendiente', en_curso:'En curso', bloqueada:'Bloqueada', completada:'Completada'}[s] || s; }
+  function priorityLabel(p){ return {alta:'Alta', media:'Media', baja:'Baja'}[p] || p; }
+  function isOverdue(t){
+    if(!t.dueDate || t.status === 'completada') return false;
+    var today = new Date(); today.setHours(0,0,0,0);
+    var due = new Date(t.dueDate + 'T00:00:00');
+    return due < today;
+  }
+  function docExt(name){ var parts = (name||'').split('.'); return parts.length>1 ? parts.pop().toUpperCase().slice(0,4) : 'DOC'; }
+  function readFileAsDataURL(file){
+    return new Promise(function(resolve,reject){
+      var r = new FileReader();
+      r.onload = function(){ resolve(r.result); };
+      r.onerror = function(){ reject(r.error); };
+      r.readAsDataURL(file);
+    });
+  }
+  function nextColor(){
+    var used = state.team.map(function(m){return m.color;});
+    for(var i=0;i<MEMBER_COLORS.length;i++){ if(used.indexOf(MEMBER_COLORS[i])===-1) return MEMBER_COLORS[i]; }
+    return MEMBER_COLORS[state.team.length % MEMBER_COLORS.length];
+  }
+  function sortTasks(a,b){
+    if(a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+    if(a.dueDate) return -1;
+    if(b.dueDate) return 1;
+    return (a.createdAt||0) - (b.createdAt||0);
+  }
+  function emptyState(title, sub){ return '<div class="empty-state"><strong>' + escapeHtml(title) + '</strong>' + escapeHtml(sub) + '</div>'; }
+  function emptyStateSmall(msg){ return '<div class="empty-small">' + escapeHtml(msg) + '</div>'; }
+
+  /* ============ STORAGE ============ */
+  async function getOrNull(key){
+    try{
+      var res = await window.storage.get(key, true);
+      if(!res) return null;
+      return JSON.parse(res.value);
+    }catch(e){ return null; }
+  }
+  async function setKey(key, value){
+    try{
+      var res = await window.storage.set(key, JSON.stringify(value), true);
+      if(!res){ toast('No se pudo guardar. Comprueba tu conexión.'); }
+      return res;
+    }catch(e){ console.error(e); toast('Error al guardar los datos.'); return null; }
+  }
+  function saveMeta(){ return setKey('project-meta', state.meta); }
+  function saveTeam(){ return setKey('team', state.team); }
+  function saveTasks(){ return setKey('tasks', state.tasks); }
+  function saveDocsIndex(){ return setKey('docs-index', state.docsIndex); }
+
+  async function loadAll(){
+    state.meta = (await getOrNull('project-meta')) || defaultMeta();
+    state.team = (await getOrNull('team')) || [];
+    state.tasks = (await getOrNull('tasks')) || [];
+    state.docsIndex = (await getOrNull('docs-index')) || [];
+    document.getElementById('loading-banner').style.display = 'none';
+    renderCajetinMeta();
+    renderAll();
+  }
+
+  /* ============ TOAST ============ */
+  var toastTimer = null;
+  function toast(msg){
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 3200);
+  }
+
+  /* ============ MODAL ============ */
+  var overlay, modalContent;
+  function openModal(html, dismissable){
+    modalDismissable = dismissable !== false;
+    modalContent.innerHTML = html;
+    overlay.classList.remove('hidden');
+  }
+  function closeModal(){
+    overlay.classList.add('hidden');
+    modalContent.innerHTML = '';
+  }
+  function confirmDialog(message){
+    return new Promise(function(resolve){
+      var html = '<div class="modal-title">Confirmar</div><p class="modal-msg">' + escapeHtml(message) + '</p>' +
+        '<div class="modal-actions"><button class="btn btn-ghost" id="confirm-cancel">Cancelar</button><button class="btn btn-danger" id="confirm-ok">Confirmar</button></div>';
+      openModal(html, false);
+      document.getElementById('confirm-ok').onclick = function(){ closeModal(); resolve(true); };
+      document.getElementById('confirm-cancel').onclick = function(){ closeModal(); resolve(false); };
+    });
+  }
+
+  /* ============ TABS ============ */
+  function showTab(name){
+    document.querySelectorAll('.view').forEach(function(v){ v.classList.remove('active'); });
+    document.getElementById('view-' + name).classList.add('active');
+    document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.toggle('active', b.dataset.tab === name); });
+  }
+
+  /* ============ RENDER: ALL ============ */
+  function renderAll(){
+    renderCajetinProgress();
+    renderPanel();
+    renderTareasFilters();
+    renderTareasListOnly();
+    renderKanban();
+    renderCronograma();
+    renderEquipo();
+    renderDocumentos();
+  }
+
+  /* ============ CAJETIN ============ */
+  function renderCajetinMeta(){
+    document.getElementById('meta-name').textContent = state.meta.name || '';
+    document.getElementById('meta-phase').textContent = state.meta.phase || '';
+    document.getElementById('meta-number').textContent = state.meta.number || '';
+  }
+  function renderCajetinProgress(){
+    var total = state.tasks.length;
+    var completed = state.tasks.filter(function(t){ return t.status === 'completada'; }).length;
+    var pct = total ? Math.round(completed/total*100) : 0;
+    document.getElementById('cajetin-progress-fill').style.width = pct + '%';
+    document.getElementById('cajetin-progress-label').textContent = pct + '% · ' + completed + '/' + total;
+  }
+  function onMetaBlur(field){
+    return function(e){
+      var val = e.target.textContent.trim();
+      if(!val){ e.target.textContent = state.meta[field] || ''; return; }
+      state.meta[field] = val;
+      saveMeta();
+    };
+  }
+
+  /* ============ PANEL ============ */
+  function renderPanel(){
+    var total = state.tasks.length;
+    var completed = state.tasks.filter(function(t){ return t.status === 'completada'; }).length;
+    var enCurso = state.tasks.filter(function(t){ return t.status === 'en_curso'; }).length;
+    var atrasadas = state.tasks.filter(isOverdue).length;
+    document.getElementById('kpi-total').textContent = total;
+    document.getElementById('kpi-completed').textContent = completed;
+    document.getElementById('kpi-encurso').textContent = enCurso;
+    document.getElementById('kpi-atrasadas').textContent = atrasadas;
+
+    var loadContainer = document.getElementById('panel-carga');
+    if(!state.team.length){
+      loadContainer.innerHTML = emptyStateSmall('Añade miembros del equipo en la pestaña Equipo para ver la carga de trabajo.');
+    } else {
+      var counts = state.team.map(function(m){
+        return { m:m, count: state.tasks.filter(function(t){ return t.assignee === m.id && t.status !== 'completada'; }).length };
+      });
+      var max = Math.max(1, Math.max.apply(null, counts.map(function(c){ return c.count; })));
+      loadContainer.innerHTML = counts.map(function(c){
+        return '<div class="load-row"><span class="load-name">' + escapeHtml(c.m.name) + '</span>' +
+          '<div class="load-track"><div class="load-fill" style="width:' + (c.count/max*100) + '%;background:' + c.m.color + '"></div></div>' +
+          '<span class="load-count">' + c.count + '</span></div>';
+      }).join('');
+    }
+
+    var upcoming = state.tasks.filter(function(t){ return t.dueDate && t.status !== 'completada'; })
+      .sort(function(a,b){ return a.dueDate.localeCompare(b.dueDate); }).slice(0,5);
+    var upContainer = document.getElementById('panel-plazos');
+    if(!upcoming.length){
+      upContainer.innerHTML = emptyStateSmall('No hay plazos pendientes.');
+    } else {
+      upContainer.innerHTML = upcoming.map(function(t){
+        var overdue = isOverdue(t);
+        var member = state.team.find(function(m){ return m.id === t.assignee; });
+        return '<div class="plazo-row' + (overdue?' is-overdue':'') + '">' +
+          '<span class="plazo-title">' + escapeHtml(t.title) + '</span>' +
+          '<span class="plazo-member">' + (member?escapeHtml(member.name):'Sin asignar') + '</span>' +
+          '<span class="plazo-date meta-mono">' + fmtDate(t.dueDate) + '</span></div>';
+      }).join('');
+    }
+  }
+
+  /* ============ TAREAS ============ */
+  function taskMatchesFilter(t){
+    if(filterState.assignee && t.assignee !== filterState.assignee) return false;
+    if(filterState.status && t.status !== filterState.status) return false;
+    if(filterState.priority && t.priority !== filterState.priority) return false;
+    if(filterState.q){
+      var q = filterState.q.toLowerCase();
+      var hay = (t.title + ' ' + (t.description||'')).toLowerCase();
+      if(hay.indexOf(q) === -1) return false;
+    }
+    return true;
+  }
+
+  function renderTareasFilters(){
+    var bar = document.getElementById('tareas-filters');
+    var assigneeOpts = state.team.map(function(m){
+      return '<option value="' + m.id + '"' + (filterState.assignee===m.id?' selected':'') + '>' + escapeHtml(m.name) + '</option>';
+    }).join('');
+    bar.innerHTML =
+      '<input type="text" id="f-search" placeholder="Buscar tareas..." value="' + escapeHtml(filterState.q) + '">' +
+      '<select id="f-assignee"><option value="">Todos los responsables</option>' + assigneeOpts + '</select>' +
+      '<select id="f-status"><option value="">Todos los estados</option>' +
+        '<option value="pendiente"' + (filterState.status==='pendiente'?' selected':'') + '>Pendiente</option>' +
+        '<option value="en_curso"' + (filterState.status==='en_curso'?' selected':'') + '>En curso</option>' +
+        '<option value="bloqueada"' + (filterState.status==='bloqueada'?' selected':'') + '>Bloqueada</option>' +
+        '<option value="completada"' + (filterState.status==='completada'?' selected':'') + '>Completada</option>' +
+      '</select>' +
+      '<select id="f-priority"><option value="">Todas las prioridades</option>' +
+        '<option value="alta"' + (filterState.priority==='alta'?' selected':'') + '>Alta</option>' +
+        '<option value="media"' + (filterState.priority==='media'?' selected':'') + '>Media</option>' +
+        '<option value="baja"' + (filterState.priority==='baja'?' selected':'') + '>Baja</option>' +
+      '</select>' +
+      '<button class="btn btn-primary" data-action="new-task">+ Nueva tarea</button>';
+    document.getElementById('f-search').oninput = function(e){ filterState.q = e.target.value; renderTareasListOnly(); };
+    document.getElementById('f-assignee').onchange = function(e){ filterState.assignee = e.target.value; renderTareasListOnly(); };
+    document.getElementById('f-status').onchange = function(e){ filterState.status = e.target.value; renderTareasListOnly(); };
+    document.getElementById('f-priority').onchange = function(e){ filterState.priority = e.target.value; renderTareasListOnly(); };
+  }
+
+  function renderTareasListOnly(){
+    var container = document.getElementById('tareas-list');
+    if(!state.tasks.length){
+      container.innerHTML = emptyState('Aún no hay tareas', 'Crea la primera tarea del proyecto para empezar a repartir el trabajo.');
+      return;
+    }
+    var filtered = state.tasks.filter(taskMatchesFilter).slice().sort(sortTasks);
+    if(!filtered.length){
+      container.innerHTML = emptyState('Sin resultados', 'Ninguna tarea coincide con los filtros aplicados.');
+      return;
+    }
+    container.innerHTML = filtered.map(renderTaskRow).join('');
+  }
+
+  function renderTaskRow(t){
+    var member = state.team.find(function(m){ return m.id === t.assignee; });
+    var overdue = isOverdue(t);
+    var expanded = expandedTasks.has(t.id);
+    var docs = state.docsIndex.filter(function(d){ return d.linkedTaskId === t.id; });
+    var subDone = t.subtasks.filter(function(s){ return s.done; }).length;
+    var html = '<div class="task-card' + (overdue?' is-overdue':'') + '">';
+    html += '<div class="task-row">';
+    html += '<input type="checkbox" data-action="toggle-task-done" data-id="' + t.id + '"' + (t.status==='completada'?' checked':'') + ' title="Marcar como completada">';
+    html += '<div class="task-main">';
+    html += '<div class="task-title-line">';
+    html += '<button class="chevron" data-action="expand-task" data-id="' + t.id + '" aria-label="Mostrar subtareas">' + (expanded?'▾':'▸') + '</button>';
+    html += '<span class="priority-dot dot-' + t.priority + '" title="Prioridad ' + priorityLabel(t.priority) + '"></span>';
+    html += '<span class="task-title">' + escapeHtml(t.title) + '</span>';
+    html += '<span class="tag tag-' + t.status + '">' + statusLabel(t.status) + '</span>';
+    if(overdue) html += '<span class="tag tag-bloqueada">Atrasada</span>';
+    html += '</div>';
+    if(t.description) html += '<div class="task-desc">' + escapeHtml(t.description) + '</div>';
+    html += '<div class="task-meta">';
+    html += member ? '<span class="chip" style="--chip:' + member.color + '">' + escapeHtml(member.name) + '</span>' : '<span class="chip chip-empty">Sin asignar</span>';
+    if(t.startDate) html += '<span class="meta-mono">Inicio ' + fmtDate(t.startDate) + '</span>';
+    if(t.dueDate) html += '<span class="meta-mono">Plazo ' + fmtDate(t.dueDate) + '</span>';
+    if(t.subtasks.length) html += '<span class="meta-mono">' + subDone + '/' + t.subtasks.length + ' subtareas</span>';
+    if(docs.length) html += '<span class="meta-mono">' + docs.length + ' doc.</span>';
+    html += '</div></div>';
+    html += '<div class="task-actions">';
+    html += '<button class="icon-btn" data-action="edit-task" data-id="' + t.id + '" title="Editar">✎</button>';
+    html += '<button class="icon-btn icon-danger" data-action="delete-task" data-id="' + t.id + '" title="Eliminar">✕</button>';
+    html += '</div></div>';
+    if(expanded) html += renderSubtasksBlock(t, docs);
+    html += '</div>';
+    return html;
+  }
+
+  function renderSubtasksBlock(t, docs){
+    var html = '<div class="subtasks-block">';
+    html += t.subtasks.map(function(s){
+      return '<div class="subtask-row"><input type="checkbox" data-action="toggle-subtask-done" data-id="' + t.id + '" data-sub="' + s.id + '"' + (s.done?' checked':'') + '>' +
+        '<span class="' + (s.done?'subtask-done':'') + '">' + escapeHtml(s.title) + '</span>' +
+        '<button class="icon-btn icon-danger icon-xs" data-action="delete-subtask" data-id="' + t.id + '" data-sub="' + s.id + '" title="Eliminar subtarea">✕</button></div>';
+    }).join('');
+    html += '<form class="subtask-add" data-task="' + t.id + '"><input type="text" placeholder="Nueva subtarea..." required><button type="submit" class="btn btn-ghost btn-xs">+ Añadir</button></form>';
+    html += '<div class="task-doc-zone">';
+    html += '<label class="btn btn-ghost btn-xs file-btn">Adjuntar documento<input type="file" data-linktask="' + t.id + '" class="hidden-file-input" multiple></label>';
+    if(docs.length){
+      html += '<div class="mini-doc-list">' + docs.map(function(d){
+        return '<div class="mini-doc-row"><span class="doc-type">' + docExt(d.name) + '</span><span>' + escapeHtml(d.name) + '</span>' +
+          '<button class="link-btn" data-action="unlink-doc" data-id="' + d.id + '">Desvincular</button></div>';
+      }).join('') + '</div>';
+    }
+    html += '</div></div>';
+    return html;
+  }
+
+  /* ---- task CRUD ---- */
+  function openTaskModal(taskId){
+    var editing = !!taskId;
+    var task = editing ? state.tasks.find(function(t){ return t.id === taskId; }) : null;
+    var assigneeOptions = '<option value="">Sin asignar</option>' + state.team.map(function(m){
+      return '<option value="' + m.id + '"' + (task && task.assignee===m.id ? ' selected':'') + '>' + escapeHtml(m.name) + '</option>';
+    }).join('');
+    var html = '<div class="modal-title">' + (editing?'Editar tarea':'Nueva tarea') + '</div>' +
+      '<form id="task-form">' +
+        '<label class="field"><span>Título *</span><input required type="text" id="tf-title" value="' + (task?escapeHtml(task.title):'') + '"></label>' +
+        '<label class="field"><span>Descripción</span><textarea id="tf-desc" rows="2">' + (task?escapeHtml(task.description||''):'') + '</textarea></label>' +
+        '<div class="field-row">' +
+          '<label class="field"><span>Responsable</span><select id="tf-assignee">' + assigneeOptions + '</select></label>' +
+          '<label class="field"><span>Prioridad</span><select id="tf-priority">' +
+            '<option value="media"' + ((!task||task.priority==='media')?' selected':'') + '>Media</option>' +
+            '<option value="alta"' + (task&&task.priority==='alta'?' selected':'') + '>Alta</option>' +
+            '<option value="baja"' + (task&&task.priority==='baja'?' selected':'') + '>Baja</option>' +
+          '</select></label>' +
+        '</div>' +
+        '<div class="field-row">' +
+          '<label class="field"><span>Fecha inicio</span><input type="date" id="tf-start" value="' + (task&&task.startDate?task.startDate:'') + '"></label>' +
+          '<label class="field"><span>Plazo (fecha límite)</span><input type="date" id="tf-due" value="' + (task&&task.dueDate?task.dueDate:'') + '"></label>' +
+        '</div>' +
+        '<label class="field"><span>Estado</span><select id="tf-status">' +
+          '<option value="pendiente"' + ((!task||task.status==='pendiente')?' selected':'') + '>Pendiente</option>' +
+          '<option value="en_curso"' + (task&&task.status==='en_curso'?' selected':'') + '>En curso</option>' +
+          '<option value="bloqueada"' + (task&&task.status==='bloqueada'?' selected':'') + '>Bloqueada</option>' +
+          '<option value="completada"' + (task&&task.status==='completada'?' selected':'') + '>Completada</option>' +
+        '</select></label>' +
+        '<label class="field"><span>Notas</span><textarea id="tf-notes" rows="2" placeholder="Datos introducidos manualmente, observaciones...">' + (task?escapeHtml(task.notes||''):'') + '</textarea></label>' +
+        '<div class="modal-actions"><button type="button" class="btn btn-ghost" id="task-cancel">Cancelar</button><button type="submit" class="btn btn-primary">' + (editing?'Guardar cambios':'Crear tarea') + '</button></div>' +
+      '</form>';
+    openModal(html);
+    document.getElementById('task-cancel').onclick = closeModal;
+    document.getElementById('task-form').onsubmit = async function(e){
+      e.preventDefault();
+      var title = document.getElementById('tf-title').value.trim();
+      if(!title) return;
+      var data = {
+        title: title,
+        description: document.getElementById('tf-desc').value.trim(),
+        assignee: document.getElementById('tf-assignee').value,
+        priority: document.getElementById('tf-priority').value,
+        startDate: document.getElementById('tf-start').value,
+        dueDate: document.getElementById('tf-due').value,
+        status: document.getElementById('tf-status').value,
+        notes: document.getElementById('tf-notes').value.trim()
+      };
+      if(editing){
+        Object.assign(task, data);
+      } else {
+        data.id = uid('task');
+        data.subtasks = [];
+        data.createdAt = Date.now();
+        state.tasks.push(data);
+      }
+      await saveTasks();
+      closeModal();
+      renderAll();
+      toast(editing ? 'Tarea actualizada.' : 'Tarea creada.');
+    };
+  }
+
+  async function deleteTask(id){
+    var ok = await confirmDialog('¿Eliminar esta tarea y sus subtareas? Esta acción no se puede deshacer.');
+    if(!ok) return;
+    state.tasks = state.tasks.filter(function(t){ return t.id !== id; });
+    await saveTasks();
+    state.docsIndex.forEach(function(d){ if(d.linkedTaskId === id) d.linkedTaskId = null; });
+    await saveDocsIndex();
+    renderAll();
+    toast('Tarea eliminada.');
+  }
+
+  async function toggleTaskDone(id){
+    var t = state.tasks.find(function(x){ return x.id === id; });
+    if(!t) return;
+    t.status = t.status === 'completada' ? 'en_curso' : 'completada';
+    await saveTasks();
+    renderAll();
+  }
+
+  async function toggleSubtaskDone(taskId, subId){
+    var t = state.tasks.find(function(x){ return x.id === taskId; });
+    if(!t) return;
+    var s = t.subtasks.find(function(x){ return x.id === subId; });
+    if(!s) return;
+    s.done = !s.done;
+    await saveTasks();
+    renderTareasListOnly();
+    renderPanel();
+    renderKanban();
+  }
+
+  async function addSubtask(taskId, title){
+    var t = state.tasks.find(function(x){ return x.id === taskId; });
+    if(!t) return;
+    t.subtasks.push({id: uid('sub'), title: title, done:false});
+    await saveTasks();
+    renderTareasListOnly();
+    renderPanel();
+  }
+
+  async function deleteSubtask(taskId, subId){
+    var t = state.tasks.find(function(x){ return x.id === taskId; });
+    if(!t) return;
+    var ok = await confirmDialog('¿Eliminar esta subtarea?');
+    if(!ok) return;
+    t.subtasks = t.subtasks.filter(function(s){ return s.id !== subId; });
+    await saveTasks();
+    renderTareasListOnly();
+    renderPanel();
+  }
+
+  /* ============ KANBAN ============ */
+  function renderKanban(){
+    var board = document.getElementById('kanban-board');
+    board.innerHTML = KANBAN_COLUMNS.map(function(col){
+      var tasks = state.tasks.filter(function(t){ return t.status === col.key; });
+      return '<div class="kanban-col" style="--col-color:' + col.color + '">' +
+        '<div class="kanban-col-header"><span>' + col.label + '</span><span class="kanban-count">' + tasks.length + '</span></div>' +
+        '<div class="kanban-cards" data-dropzone="' + col.key + '">' +
+          (tasks.length ? tasks.map(renderKanbanCard).join('') : '<div class="kanban-empty">Sin tareas</div>') +
+        '</div></div>';
+    }).join('');
+    attachKanbanDnD();
+  }
+
+  function renderKanbanCard(t){
+    var member = state.team.find(function(m){ return m.id === t.assignee; });
+    var overdue = isOverdue(t);
+    var options = KANBAN_COLUMNS.map(function(c){
+      return '<option value="' + c.key + '"' + (c.key===t.status?' selected':'') + '>' + c.label + '</option>';
+    }).join('');
+    return '<div class="kcard' + (overdue?' is-overdue':'') + '" draggable="true" data-id="' + t.id + '">' +
+      '<div class="kcard-title">' + escapeHtml(t.title) + '</div>' +
+      '<div class="kcard-meta">' +
+        (member ? '<span class="chip" style="--chip:' + member.color + '">' + escapeHtml(member.name) + '</span>' : '') +
+        '<span class="priority-dot dot-' + t.priority + '" title="Prioridad ' + priorityLabel(t.priority) + '"></span>' +
+        (t.dueDate ? '<span class="meta-mono">' + fmtDate(t.dueDate) + '</span>' : '') +
+      '</div>' +
+      '<select class="kcard-move" data-id="' + t.id + '">' + options + '</select>' +
+    '</div>';
+  }
+
+  function attachKanbanDnD(){
+    document.querySelectorAll('.kcard').forEach(function(card){
+      card.addEventListener('dragstart', function(e){ e.dataTransfer.setData('text/plain', card.dataset.id); card.classList.add('dragging'); });
+      card.addEventListener('dragend', function(){ card.classList.remove('dragging'); });
+    });
+    document.querySelectorAll('[data-dropzone]').forEach(function(zone){
+      zone.addEventListener('dragover', function(e){ e.preventDefault(); zone.classList.add('drag-over'); });
+      zone.addEventListener('dragleave', function(){ zone.classList.remove('drag-over'); });
+      zone.addEventListener('drop', async function(e){
+        e.preventDefault();
+        zone.classList.remove('drag-over');
+        var id = e.dataTransfer.getData('text/plain');
+        await setTaskStatus(id, zone.dataset.dropzone);
+      });
+    });
+  }
+
+  async function setTaskStatus(id, status){
+    var t = state.tasks.find(function(x){ return x.id === id; });
+    if(!t) return;
+    t.status = status;
+    await saveTasks();
+    renderKanban();
+    renderPanel();
+    renderTareasListOnly();
+  }
+
+  /* ============ CRONOGRAMA ============ */
+  function renderCronograma(){
+    var wrap = document.getElementById('gantt-wrap');
+    var tasks = state.tasks.filter(function(t){ return t.startDate || t.dueDate; });
+    if(!tasks.length){
+      wrap.innerHTML = emptyState('Sin fechas todavía', 'Añade fecha de inicio o plazo a tus tareas para ver el cronograma.');
+      return;
+    }
+    var dates = [];
+    tasks.forEach(function(t){
+      if(t.startDate) dates.push(new Date(t.startDate + 'T00:00:00'));
+      if(t.dueDate) dates.push(new Date(t.dueDate + 'T00:00:00'));
+    });
+    var rangeStart = new Date(Math.min.apply(null, dates));
+    var rangeEnd = new Date(Math.max.apply(null, dates));
+    rangeStart.setDate(rangeStart.getDate() - 3);
+    rangeEnd.setDate(rangeEnd.getDate() + 3);
+    var totalMs = rangeEnd - rangeStart;
+    if(totalMs <= 0) totalMs = 1;
+
+    var ticks = [];
+    var cursor = new Date(rangeStart);
+    var day = cursor.getDay();
+    var diffToMonday = (day === 0 ? -6 : 1 - day);
+    cursor.setDate(cursor.getDate() + diffToMonday);
+    var guard = 0;
+    while(cursor <= rangeEnd && guard < 60){ ticks.push(new Date(cursor)); cursor.setDate(cursor.getDate() + 7); guard++; }
+
+    var today = new Date(); today.setHours(0,0,0,0);
+    var todayPct = ((today - rangeStart) / totalMs * 100);
+
+    function pctFor(d){ return (d - rangeStart) / totalMs * 100; }
+    function ddmm(d){ return String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0'); }
+
+    var ticksHtml = ticks.map(function(d){
+      return '<div class="gantt-tick" style="left:' + pctFor(d) + '%">' + ddmm(d) + '</div>';
+    }).join('');
+    var todayFlag = (todayPct >= -2 && todayPct <= 102) ? '<div class="gantt-today-flag" style="left:' + todayPct + '%">HOY</div>' : '';
+
+    var rowsHtml = tasks.map(function(t){
+      var member = state.team.find(function(m){ return m.id === t.assignee; });
+      var start = t.startDate ? new Date(t.startDate + 'T00:00:00') : new Date(t.dueDate + 'T00:00:00');
+      var end = t.dueDate ? new Date(t.dueDate + 'T00:00:00') : new Date(t.startDate + 'T00:00:00');
+      var leftPct = pctFor(start);
+      var widthPct = (end - start) / totalMs * 100;
+      if(widthPct < 1.5) widthPct = 1.5;
+      var color = member ? member.color : 'var(--blueprint)';
+      var todayLine = (todayPct >= -2 && todayPct <= 102) ? '<div class="gantt-today-line" style="left:' + todayPct + '%"></div>' : '';
+      return '<div class="gantt-row"><div class="gantt-row-label" title="' + escapeHtml(t.title) + '">' + escapeHtml(t.title) + '</div>' +
+        '<div class="gantt-track">' + todayLine + '<div class="gantt-bar" style="left:' + leftPct + '%;width:' + widthPct + '%;background:' + color + ';" title="' + escapeHtml(t.title) + '">' + escapeHtml(t.title) + '</div></div></div>';
+    }).join('');
+
+    wrap.innerHTML = '<div class="gantt-inner">' +
+      '<div class="gantt-header"><div></div><div class="gantt-ticks-wrap">' + ticksHtml + todayFlag + '</div></div>' +
+      '<div class="gantt-body">' + rowsHtml + '</div></div>';
+  }
+
+  /* ============ EQUIPO ============ */
+  function renderEquipo(){
+    var container = document.getElementById('equipo-list');
+    if(!state.team.length){
+      container.innerHTML = emptyState('Sin miembros todavía', 'Añade a las personas de tu equipo (recomendado: 5) para empezar a repartir tareas.');
+      return;
+    }
+    container.innerHTML = state.team.map(function(m){
+      var count = state.tasks.filter(function(t){ return t.assignee === m.id; }).length;
+      var active = state.tasks.filter(function(t){ return t.assignee === m.id && t.status !== 'completada'; }).length;
+      var initials = m.name.split(' ').filter(Boolean).map(function(w){ return w[0]; }).slice(0,2).join('').toUpperCase();
+      return '<div class="member-card"><div class="member-avatar" style="background:' + m.color + '">' + escapeHtml(initials) + '</div>' +
+        '<div class="member-info"><div class="member-name">' + escapeHtml(m.name) + '</div>' +
+        '<div class="member-role">' + escapeHtml(m.role || '—') + '</div>' +
+        '<div class="member-stats meta-mono">' + active + ' activas · ' + count + ' totales</div></div>' +
+        '<div class="member-actions"><button class="icon-btn" data-action="edit-member" data-id="' + m.id + '" title="Editar">✎</button>' +
+        '<button class="icon-btn icon-danger" data-action="delete-member" data-id="' + m.id + '" title="Eliminar">✕</button></div></div>';
+    }).join('');
+  }
+
+  function openMemberModal(id){
+    var editing = !!id;
+    var m = editing ? state.team.find(function(x){ return x.id === id; }) : null;
+    var color = m ? m.color : nextColor();
+    var swatches = MEMBER_COLORS.map(function(c){
+      return '<button type="button" class="swatch' + (c===color?' selected':'') + '" style="background:' + c + '" data-color="' + c + '"></button>';
+    }).join('');
+    var html = '<div class="modal-title">' + (editing?'Editar miembro':'Nuevo miembro') + '</div>' +
+      '<form id="member-form">' +
+        '<label class="field"><span>Nombre *</span><input required id="mf-name" value="' + (m?escapeHtml(m.name):'') + '"></label>' +
+        '<label class="field"><span>Rol</span><input id="mf-role" placeholder="Jefe de obra, técnico, administración..." value="' + (m?escapeHtml(m.role||''):'') + '"></label>' +
+        '<div class="field"><span>Color</span><div class="swatches" id="mf-swatches">' + swatches + '</div><input type="hidden" id="mf-color" value="' + color + '"></div>' +
+        '<div class="modal-actions"><button type="button" class="btn btn-ghost" id="member-cancel">Cancelar</button><button type="submit" class="btn btn-primary">' + (editing?'Guardar cambios':'Añadir miembro') + '</button></div>' +
+      '</form>';
+    openModal(html);
+    document.getElementById('member-cancel').onclick = closeModal;
+    document.getElementById('mf-swatches').addEventListener('click', function(e){
+      var sw = e.target.closest('.swatch');
+      if(!sw) return;
+      document.querySelectorAll('#mf-swatches .swatch').forEach(function(s){ s.classList.remove('selected'); });
+      sw.classList.add('selected');
+      document.getElementById('mf-color').value = sw.dataset.color;
+    });
+    document.getElementById('member-form').onsubmit = async function(e){
+      e.preventDefault();
+      var name = document.getElementById('mf-name').value.trim();
+      if(!name) return;
+      var data = { name: name, role: document.getElementById('mf-role').value.trim(), color: document.getElementById('mf-color').value };
+      if(editing){ Object.assign(m, data); }
+      else { data.id = uid('mem'); state.team.push(data); }
+      await saveTeam();
+      closeModal();
+      renderAll();
+      toast(editing ? 'Miembro actualizado.' : 'Miembro añadido.');
+    };
+  }
+
+  async function deleteMember(id){
+    var ok = await confirmDialog('¿Eliminar a este miembro del equipo? Sus tareas asignadas pasarán a "Sin asignar".');
+    if(!ok) return;
+    state.team = state.team.filter(function(m){ return m.id !== id; });
+    state.tasks.forEach(function(t){ if(t.assignee === id) t.assignee = ''; });
+    await saveTeam();
+    await saveTasks();
+    renderAll();
+    toast('Miembro eliminado.');
+  }
+
+  /* ============ DOCUMENTOS ============ */
+  function renderDocumentos(){
+    var container = document.getElementById('docs-list');
+    if(!state.docsIndex.length){
+      container.innerHTML = emptyState('Sin documentos', 'Sube pliegos, presupuestos u otros archivos del proyecto.');
+      return;
+    }
+    var sorted = state.docsIndex.slice().sort(function(a,b){ return b.uploadedAt - a.uploadedAt; });
+    container.innerHTML = sorted.map(function(d){
+      var task = state.tasks.find(function(t){ return t.id === d.linkedTaskId; });
+      var dateStr = new Date(d.uploadedAt).toISOString().slice(0,10);
+      var metaBits = [d.hasFile ? fmtBytes(d.size) : 'Referencia', fmtDate(dateStr)];
+      if(task) metaBits.push('Vinculado a "' + task.title + '"');
+      return '<div class="doc-row"><span class="doc-type">' + docExt(d.name) + '</span>' +
+        '<div class="doc-info"><div class="doc-name">' + escapeHtml(d.name) + '</div>' +
+        '<div class="doc-meta meta-mono">' + metaBits.map(escapeHtml).join(' · ') + '</div>' +
+        (d.note ? '<div class="doc-note">' + escapeHtml(d.note) + '</div>' : '') + '</div>' +
+        '<div class="doc-actions">' +
+        (d.hasFile ? '<button class="icon-btn" data-action="download-doc" data-id="' + d.id + '" title="Descargar">⬇</button>' : '') +
+        '<button class="icon-btn icon-danger" data-action="delete-doc" data-id="' + d.id + '" title="Eliminar">✕</button></div></div>';
+    }).join('');
+  }
+
+  function openRefDocModal(){
+    var taskOptions = '<option value="">Sin vincular</option>' + state.tasks.map(function(t){
+      return '<option value="' + t.id + '">' + escapeHtml(t.title) + '</option>';
+    }).join('');
+    var html = '<div class="modal-title">Referencia sin archivo</div>' +
+      '<form id="ref-form">' +
+        '<label class="field"><span>Nombre *</span><input required id="rf-name" placeholder="Ej: Pliego PCAP (enlace externo)"></label>' +
+        '<label class="field"><span>Nota / enlace</span><textarea id="rf-note" rows="2" placeholder="URL, ubicación del archivo, comentarios..."></textarea></label>' +
+        '<label class="field"><span>Vincular a tarea</span><select id="rf-task">' + taskOptions + '</select></label>' +
+        '<div class="modal-actions"><button type="button" class="btn btn-ghost" id="ref-cancel">Cancelar</button><button type="submit" class="btn btn-primary">Añadir referencia</button></div>' +
+      '</form>';
+    openModal(html);
+    document.getElementById('ref-cancel').onclick = closeModal;
+    document.getElementById('ref-form').onsubmit = async function(e){
+      e.preventDefault();
+      var name = document.getElementById('rf-name').value.trim();
+      if(!name) return;
+      var entry = { id: uid('doc'), name: name, size:0, type:'reference', uploadedAt: Date.now(), linkedTaskId: document.getElementById('rf-task').value || null, hasFile:false, note: document.getElementById('rf-note').value.trim() };
+      state.docsIndex.push(entry);
+      await saveDocsIndex();
+      closeModal();
+      renderDocumentos();
+      renderTareasListOnly();
+      toast('Referencia añadida.');
+    };
+  }
+
+  async function handleFiles(fileList, linkedTaskId){
+    var files = Array.from(fileList || []);
+    for(var i=0;i<files.length;i++){
+      var file = files[i];
+      if(file.size > MAX_FILE_BYTES){
+        toast('"' + file.name + '" supera 3 MB y no se adjuntó. Puedes añadir una referencia sin archivo.');
+        continue;
+      }
+      await processFile(file, linkedTaskId);
+    }
+  }
+
+  async function processFile(file, linkedTaskId){
+    try{
+      var dataUrl = await readFileAsDataURL(file);
+      var id = uid('doc');
+      var entry = { id:id, name:file.name, size:file.size, type:file.type||'application/octet-stream', uploadedAt: Date.now(), linkedTaskId: linkedTaskId||null, hasFile:true };
+      await setKey('doc:' + id, dataUrl);
+      state.docsIndex.push(entry);
+      await saveDocsIndex();
+      renderDocumentos();
+      renderTareasListOnly();
+      renderPanel();
+      toast('Documento "' + file.name + '" subido.');
+    }catch(e){
+      console.error(e);
+      toast('No se pudo subir "' + file.name + '".');
+    }
+  }
+
+  async function downloadDoc(id){
+    var entry = state.docsIndex.find(function(d){ return d.id === id; });
+    if(!entry) return;
+    if(!entry.hasFile){ toast('Este documento es solo una referencia, sin archivo adjunto.'); return; }
+    try{
+      var dataUrl = await getOrNull('doc:' + id);
+      if(!dataUrl){ toast('No se encontró el archivo guardado.'); return; }
+      var a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = entry.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }catch(e){ toast('Error al descargar el archivo.'); }
+  }
+
+  async function deleteDoc(id){
+    var ok = await confirmDialog('¿Eliminar este documento? Esta acción no se puede deshacer.');
+    if(!ok) return;
+    var entry = state.docsIndex.find(function(d){ return d.id === id; });
+    state.docsIndex = state.docsIndex.filter(function(d){ return d.id !== id; });
+    await saveDocsIndex();
+    if(entry && entry.hasFile){
+      try{ await window.storage.delete('doc:' + id, true); }catch(e){}
+    }
+    renderDocumentos();
+    renderTareasListOnly();
+    toast('Documento eliminado.');
+  }
+
+  async function unlinkDoc(id){
+    var entry = state.docsIndex.find(function(d){ return d.id === id; });
+    if(!entry) return;
+    entry.linkedTaskId = null;
+    await saveDocsIndex();
+    renderTareasListOnly();
+    renderDocumentos();
+  }
+
+  /* ============ RESET ============ */
+  async function handleReset(){
+    var ok = await confirmDialog('Esto borrará todas las tareas, el equipo y los documentos del proyecto para todo el equipo. ¿Continuar?');
+    if(!ok) return;
+    for(var i=0;i<state.docsIndex.length;i++){
+      var d = state.docsIndex[i];
+      if(d.hasFile){ try{ await window.storage.delete('doc:' + d.id, true); }catch(e){} }
+    }
+    state.meta = defaultMeta();
+    state.team = [];
+    state.tasks = [];
+    state.docsIndex = [];
+    await Promise.all([saveMeta(), saveTeam(), saveTasks(), saveDocsIndex()]);
+    renderCajetinMeta();
+    renderAll();
+    toast('Datos reiniciados.');
+  }
+
+  /* ============ EVENT DELEGATION ============ */
+  function setupListeners(){
+    overlay = document.getElementById('modal-overlay');
+    modalContent = document.getElementById('modal-content');
+
+    document.querySelectorAll('.tab-btn').forEach(function(b){
+      b.addEventListener('click', function(){ showTab(b.dataset.tab); });
+    });
+
+    document.getElementById('meta-name').addEventListener('blur', onMetaBlur('name'));
+    document.getElementById('meta-phase').addEventListener('blur', onMetaBlur('phase'));
+    document.getElementById('meta-number').addEventListener('blur', onMetaBlur('number'));
+
+    var dz = document.getElementById('dropzone');
+    ['dragenter','dragover'].forEach(function(ev){
+      dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.add('drag-over'); });
+    });
+    ['dragleave','drop'].forEach(function(ev){
+      dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.remove('drag-over'); });
+    });
+    dz.addEventListener('drop', function(e){ handleFiles(e.dataTransfer.files, null); });
+
+    document.getElementById('add-ref-btn').addEventListener('click', openRefDocModal);
+
+    overlay.addEventListener('click', function(e){
+      if(e.target.id === 'modal-overlay' && modalDismissable) closeModal();
+    });
+    document.addEventListener('keydown', function(e){
+      if(e.key === 'Escape' && !overlay.classList.contains('hidden') && modalDismissable) closeModal();
+    });
+
+    document.addEventListener('click', async function(e){
+      var el = e.target.closest('[data-action]');
+      if(!el) return;
+      var action = el.dataset.action, id = el.dataset.id, sub = el.dataset.sub;
+      if(action === 'new-task') openTaskModal();
+      else if(action === 'edit-task') openTaskModal(id);
+      else if(action === 'delete-task') await deleteTask(id);
+      else if(action === 'expand-task'){ expandedTasks.has(id) ? expandedTasks.delete(id) : expandedTasks.add(id); renderTareasListOnly(); }
+      else if(action === 'delete-subtask') await deleteSubtask(id, sub);
+      else if(action === 'new-member') openMemberModal();
+      else if(action === 'edit-member') openMemberModal(id);
+      else if(action === 'delete-member') await deleteMember(id);
+      else if(action === 'download-doc') await downloadDoc(id);
+      else if(action === 'delete-doc') await deleteDoc(id);
+      else if(action === 'unlink-doc') await unlinkDoc(id);
+      else if(action === 'reset-data') await handleReset();
+    });
+
+    document.addEventListener('change', async function(e){
+      var el = e.target;
+      if(el.matches('[data-action="toggle-task-done"]')) await toggleTaskDone(el.dataset.id);
+      else if(el.matches('[data-action="toggle-subtask-done"]')) await toggleSubtaskDone(el.dataset.id, el.dataset.sub);
+      else if(el.matches('.kcard-move')) await setTaskStatus(el.dataset.id, el.value);
+      else if(el.matches('.hidden-file-input')){
+        var linked = el.dataset.linktask || null;
+        await handleFiles(el.files, linked);
+        el.value = '';
+      }
+    });
+
+    document.addEventListener('submit', function(e){
+      if(e.target.matches('.subtask-add')){
+        e.preventDefault();
+        var taskId = e.target.dataset.task;
+        var input = e.target.querySelector('input');
+        var title = input.value.trim();
+        if(title) addSubtask(taskId, title);
+      }
+    });
+  }
+
+  /* ============ INIT ============ */
+  document.addEventListener('DOMContentLoaded', function(){
+    setupListeners();
+    loadAll();
+  });
+})();
+</script>
+</body>
+</html>
